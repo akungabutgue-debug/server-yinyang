@@ -6,20 +6,20 @@ set -e
 pkg update -y
 pkg install -y python rust binutils openssh cloudflared tmux cronie rclone tar rsync curl termux-api
 pip install fastapi uvicorn requests python-dotenv
-chmod 600 ~/server_ai/core/.env
+chmod 600 ~/server_ai/storage/.env
 chmod +x ~/server_ai/yin.sh ~/.termux/boot/*.sh 2>/dev/null || true
 (crontab -l 2>/dev/null | grep -v server_ai || true
  echo "*/10 * * * * bash $HOME/server_ai/yin.sh rawat"
  echo "0 3 * * * bash $HOME/server_ai/yin.sh backup") | crontab -
 pkg clean
-echo "Selesai. Isi ~/server_ai/core/.env lalu jalankan: bash ~/server_ai/yin.sh start"
+echo "Selesai. Isi ~/server_ai/storage/.env lalu jalankan: bash ~/server_ai/yin.sh start"
 )
 
 c_start() (
 termux-wake-lock
 pgrep crond >/dev/null || crond
 sshd
-set -a; . ~/server_ai/core/.env; set +a
+set -a; . ~/server_ai/storage/.env; set +a
 tmux has-session -t yin 2>/dev/null || tmux new -d -s yin "cd ~/server_ai/core && uvicorn master:app --host 0.0.0.0 --port 8000 --workers 1 --no-access-log >> ../server.log 2>&1"
 if [ -n "$CLOUDFLARE_TUNNEL_NAME" ]; then
   tmux has-session -t cf 2>/dev/null || tmux new -d -s cf "cloudflared tunnel run --url http://127.0.0.1:8000 $CLOUDFLARE_TUNNEL_NAME"
@@ -29,7 +29,7 @@ fi
 c_rawat() (
 cd ~/server_ai || exit 1
 [ -e .restore ] && exit 0
-set -a; . core/.env; set +a
+set -a; . storage/.env; set +a
 T=$(timeout 20 termux-battery-status 2>/dev/null | sed -n 's/.*"temperature": *\([0-9]*\).*/\1/p')
 [ -n "$T" ] && [ "$T" -ge 42 ] && bash ~/server_ai/yin.sh notif "Samsung panas (${T} C): cabut charger sebentar dan pindahkan ke tempat sejuk"
 hidup() { curl -fsS -m 10 http://127.0.0.1:8000/ >/dev/null; }
@@ -81,7 +81,7 @@ echo "Restore selesai"
 
 c_cek() (
 cd ~/server_ai || exit 1
-set -a; . core/.env; set +a
+set -a; . storage/.env; set +a
 cek() { if eval "$2" >/dev/null 2>&1; then echo "OK    $1"; else echo "GAGAL $1"; fi; }
 cek "API key sudah diganti" '[ -n "$API_SECRET_KEY" ] && [[ $API_SECRET_KEY != GANTI* ]]'
 cek "Server menjawab" 'curl -fsS -m 15 -H "X-API-Key: $API_SECRET_KEY" http://127.0.0.1:8000/api/status'
@@ -93,7 +93,7 @@ cek "SSH aktif" 'pgrep sshd'
 )
 
 c_notif() (
-set -a; . ~/server_ai/core/.env; set +a
+set -a; . ~/server_ai/storage/.env; set +a
 [ -n "$NTFY_TOPIC" ] && curl -fsS -m 10 -d "$1" "https://ntfy.sh/$NTFY_TOPIC" >/dev/null
 )
 
