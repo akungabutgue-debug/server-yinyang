@@ -20,6 +20,7 @@ tmux has-session -t panas 2>/dev/null || tmux new -d -s panas "bash ~/server_yan
 termux-wake-lock
 tmux has-session -t ollama 2>/dev/null || tmux new -d -s ollama "while true; do OLLAMA_HOST=0.0.0.0:11434 OLLAMA_MAX_LOADED_MODELS=1 ollama serve; sleep 10; done"
 sshd
+pgrep -x crond >/dev/null || crond
 sleep 5
 tmux has-session -t worker 2>/dev/null || tmux new -d -s worker "while true; do PYTHONPATH=$HOME/server_yang/core python $HOME/server_yang/worker/worker.py; sleep 10; done"
 tmux has-session -t tunnel 2>/dev/null || tmux new -d -s tunnel "while true; do ssh -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R 11434:127.0.0.1:11434 -p 8022 $SAMSUNG_USER@$SAMSUNG_TS_IP 'while true; do echo ok; sleep 15; done'; sleep 5; done"
