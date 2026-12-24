@@ -1,0 +1,24 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.json"><title>AI Yin-Yang</title>
+<style>body{font:16px system-ui;background:#111;color:#eee;margin:0 auto;padding:12px;max-width:600px}
+input,select,button{font:inherit;padding:10px;margin:4px 0;box-sizing:border-box;width:100%;border-radius:8px;border:1px solid #444;background:#222;color:#eee}
+nav{display:flex;gap:6px}section{display:none}section.on{display:block}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<nav><button onclick="tab('chat')">Chat</button><button onclick="tab('proyek')">Proyek</button><button onclick="tab('kas')">Kas</button></nav>
+<section id="chat" class="on"><pre id="log"></pre><input id="msg" placeholder="Tulis pesan"><button onclick="kirim()">Kirim</button></section>
+<section id="proyek"><select id="tipe"></select><input id="isi" placeholder="Topik / URL"><button onclick="tugas()">Kirim tugas</button><pre id="stat"></pre><button onclick="ulang()">Ulangi tugas gagal</button><div id="berkas"></div></section>
+<section id="kas"><select id="jenis"><option>MASUK</option><option>KELUAR</option></select><input id="nom" type="number" placeholder="Nominal"><input id="ket" placeholder="Keterangan"><button onclick="catat()">Simpan</button><pre id="rekap"></pre></section>
+<button onclick="setKey()">Atur API Key</button>
+<script>
+const $=i=>document.getElementById(i);
+function setKey(){const k=prompt('API Key');if(k)localStorage.key=k}
+async function api(u,b){const r=await fetch(u,{method:b?'POST':'GET',headers:{'X-API-Key':localStorage.key||'','Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(!r.ok)throw Error('Gagal '+r.status);return r.json()}
+async function tab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==t));try{
+if(t=='proyek'){const s=await api('/api/status');$('tipe').replaceChildren(...s.proyek.map(p=>new Option(p)));$('stat').textContent='Yang: '+s.server_yang+' | Antrean: '+s.antrean;await daftar()}
+if(t=='kas'){const d=await api('/api/keuangan');$('rekap').textContent=d.map(x=>x.WAKTU+' '+x.JENIS+' '+x.NOMINAL+' '+x.KETERANGAN).join('\n')||'Belum ada data'}}catch(e){alert(e.message)}}
+async function kirim(){const p=$('msg').value;if(!p)return;$('msg').value='';$('log').textContent+='\nKamu: '+p;try{const {id}=await api('/api/chat_async',{pesan:p});let j=null;while(j===null){await new Promise(r=>setTimeout(r,2000));j=(await api('/api/chat_hasil/'+id)).jawaban}$('log').textContent+='\nAI: '+j}catch(e){$('log').textContent+='\n'+e.message}}
+async function tugas(){try{await api('/queue/tambah',{tipe_tugas:$('tipe').value,data:{topik:$('isi').value}});tab('proyek')}catch(e){alert(e.message)}}
+async function daftar(){const d=await api('/api/berkas');$('berkas').replaceChildren();for(const f of ['brankas','video'])for(const n of d[f]){const b=document.createElement('button');b.textContent=f+': '+n;b.onclick=()=>unduh(f,n);$('berkas').append(b)}$('stat').textContent+=' | Gagal: '+d.gagal}
+async function unduh(f,n){const r=await fetch('/api/unduh/'+f+'/'+encodeURIComponent(n),{headers:{'X-API-Key':localStorage.key||''}});if(!r.ok)return alert('Gagal '+r.status);const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=n;a.click()}
+async function ulang(){try{await api('/queue/ulang_gagal',{});tab('proyek')}catch(e){alert(e.message)}}
+async function catat(){try{await api('/api/keuangan',{jenis:$('jenis').value,nominal:+$('nom').value,sumber_app:'PWA',keterangan:$('ket').value});$('nom').value=$('ket').value='';tab('kas')}catch(e){alert(e.message)}}
+</script></html>
