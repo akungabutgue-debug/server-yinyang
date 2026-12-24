@@ -18,10 +18,12 @@ set -a; . ~/server_yang/core/.env; set +a
 if ! bash ~/server_yang/yang.sh jaga cek; then echo "Tidak dibangunkan: HP panas atau suhu tidak terbaca (cek Termux:API)"; exit 1; fi
 tmux has-session -t panas 2>/dev/null || tmux new -d -s panas "bash ~/server_yang/yang.sh jaga"
 termux-wake-lock
-tmux has-session -t ollama 2>/dev/null || tmux new -d -s ollama "while true; do OLLAMA_HOST=$INFINIX_TS_IP:11434 OLLAMA_MAX_LOADED_MODELS=1 ollama serve; sleep 10; done"
+tmux has-session -t ollama 2>/dev/null || tmux new -d -s ollama "while true; do OLLAMA_HOST=0.0.0.0:11434 OLLAMA_MAX_LOADED_MODELS=1 ollama serve; sleep 10; done"
 sshd
 sleep 5
 tmux has-session -t worker 2>/dev/null || tmux new -d -s worker "while true; do PYTHONPATH=$HOME/server_yang/core python $HOME/server_yang/worker/worker.py; sleep 10; done"
+tmux has-session -t tunnel 2>/dev/null || tmux new -d -s tunnel "while true; do ssh -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R 11434:127.0.0.1:11434 -p 8022 $SAMSUNG_USER@$SAMSUNG_TS_IP 'while true; do echo ok; sleep 15; done'; sleep 5; done"
+tmux has-session -t api_yang 2>/dev/null || tmux new -d -s api_yang "while true; do python $HOME/server_yang/core/api_yang.py; sleep 5; done"
 echo "Yang bangun."
 )
 
@@ -30,6 +32,8 @@ tmux kill-session -t worker 2>/dev/null
 tmux kill-session -t ollama 2>/dev/null
 pkill -f "ollama (serve|runner)"
 termux-wake-unlock
+tmux kill-session -t tunnel 2>/dev/null
+tmux kill-session -t api_yang 2>/dev/null
 echo "Yang tidur."
 )
 
@@ -91,7 +95,7 @@ exit 1
 c_cek() (
 set -a; . ~/server_yang/core/.env; set +a
 cek() { if eval "$2" >/dev/null 2>&1; then echo "OK    $1"; else echo "GAGAL $1"; fi; }
-cek "Model Ollama terunduh" 'curl -fsS -m 10 http://$INFINIX_TS_IP:11434/api/tags | grep -qF "$OLLAMA_MODEL"'
+cek "Model Ollama terunduh" 'curl -fsS -m 10 http://127.0.0.1:11434/api/tags | grep -qF "$OLLAMA_MODEL"'
 cek "Worker berjalan" 'tmux has-session -t worker'
 cek "Samsung menerima API key" 'curl -fsS -m 15 -H "X-API-Key: $API_SECRET_KEY" http://$SAMSUNG_TS_IP:8000/api/status'
 cek "SSH tanpa kata sandi" 'ssh -p 8022 -o BatchMode=yes -o ConnectTimeout=8 $SAMSUNG_USER@$SAMSUNG_TS_IP true'
